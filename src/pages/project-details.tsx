@@ -1235,6 +1235,15 @@ export default function ProjectDetails() {
     return true;
   };
 
+  // Older imported work items may store a parent external ID instead of the
+  // numeric database ID. Accept either form when building the visible tree.
+  const hasParentId = (item: WorkItem, parent: WorkItem): boolean => {
+    if (item.parentId == null) return false;
+    const storedParent = String(item.parentId).trim();
+    return storedParent === String(parent.id) ||
+      (!!parent.externalId && storedParent === String(parent.externalId).trim());
+  };
+
   // Helper function to check if item should be shown (itself or has visible children)
   const shouldShowItem = (item: WorkItem, allItems: WorkItem[]): boolean => {
     // If item itself matches filters, show it
@@ -1243,7 +1252,7 @@ export default function ProjectDetails() {
     }
 
     // If item is a parent and has children that match filters, show it
-    const children = allItems.filter(child => child.parentId === item.id);
+    const children = allItems.filter(child => hasParentId(child, item));
     return children.some(child => shouldShowItem(child, allItems));
   };
 
@@ -1273,7 +1282,7 @@ export default function ProjectDetails() {
       hierarchicalItems.push({
         ...epic,
         level: 0,
-        hasChildren: features.some(f => f.parentId === epic.id)
+        hasChildren: features.some(f => hasParentId(f, epic))
       });
 
       // If this epic is expanded OR if we're filtering for child items, add its features
@@ -1281,12 +1290,12 @@ export default function ProjectDetails() {
         (filterType.length > 0 && (filterType.includes('FEATURE') || filterType.includes('STORY') || filterType.includes('TASK') || filterType.includes('BUG')));
 
       if (shouldExpandEpic) {
-        const epicFeatures = features.filter(f => f.parentId === epic.id);
+        const epicFeatures = features.filter(f => hasParentId(f, epic));
         for (const feature of epicFeatures) {
           hierarchicalItems.push({
             ...feature,
             level: 1,
-            hasChildren: stories.some(s => s.parentId === feature.id)
+            hasChildren: stories.some(s => hasParentId(s, feature))
           });
 
           // If this feature is expanded OR if we're filtering for child items, add its stories
@@ -1294,12 +1303,12 @@ export default function ProjectDetails() {
             (filterType.length > 0 && (filterType.includes('STORY') || filterType.includes('TASK') || filterType.includes('BUG')));
 
           if (shouldExpandFeature) {
-            const featureStories = stories.filter(s => s.parentId === feature.id);
+            const featureStories = stories.filter(s => hasParentId(s, feature));
             for (const story of featureStories) {
               hierarchicalItems.push({
                 ...story,
                 level: 2,
-                hasChildren: tasksAndBugs.some(tb => tb.parentId === story.id)
+                hasChildren: tasksAndBugs.some(tb => hasParentId(tb, story))
               });
 
               // If this story is expanded OR if we're filtering for tasks/bugs, add its tasks and bugs
@@ -1307,7 +1316,7 @@ export default function ProjectDetails() {
                 (filterType.length > 0 && (filterType.includes('TASK') || filterType.includes('BUG')));
 
               if (shouldShowChildren) {
-                const storyTasksAndBugs = tasksAndBugs.filter(tb => tb.parentId === story.id);
+                const storyTasksAndBugs = tasksAndBugs.filter(tb => hasParentId(tb, story));
                 for (const taskOrBug of storyTasksAndBugs) {
                   // Always show all tasks/bugs under an expanded story that's being displayed
                   hierarchicalItems.push({
@@ -1324,23 +1333,23 @@ export default function ProjectDetails() {
     }
 
     // Add orphaned features (those without epics) and always show their children
-    const orphanedFeatures = features.filter(f => !f.parentId || !epics.some(e => e.id === f.parentId));
+    const orphanedFeatures = features.filter(f => !f.parentId || !epics.some(e => hasParentId(f, e)));
     for (const feature of orphanedFeatures) {
       hierarchicalItems.push({
         ...feature,
         level: 0,
-        hasChildren: stories.some(s => s.parentId === feature.id)
+        hasChildren: stories.some(s => hasParentId(s, feature))
       });
 
       // Always show stories under features regardless of expansion state
-      const featureStories = stories.filter(s => s.parentId === feature.id);
+      const featureStories = stories.filter(s => hasParentId(s, feature));
       console.log(`[DEBUG] Feature "${feature.title}" has ${featureStories.length} stories:`, featureStories.map(s => s.title));
 
       for (const story of featureStories) {
         hierarchicalItems.push({
           ...story,
           level: 1,
-          hasChildren: tasksAndBugs.some(tb => tb.parentId === story.id)
+          hasChildren: tasksAndBugs.some(tb => hasParentId(tb, story))
         });
 
         // If this story is expanded OR if we're filtering for tasks/bugs, add its tasks and bugs
@@ -1348,7 +1357,7 @@ export default function ProjectDetails() {
           (filterType.length > 0 && (filterType.includes('TASK') || filterType.includes('BUG')));
 
         if (shouldShowChildren) {
-          const storyTasksAndBugs = tasksAndBugs.filter(tb => tb.parentId === story.id);
+          const storyTasksAndBugs = tasksAndBugs.filter(tb => hasParentId(tb, story));
           for (const taskOrBug of storyTasksAndBugs) {
             // Always show all tasks/bugs under an expanded story that's being displayed
             hierarchicalItems.push({
@@ -1362,12 +1371,12 @@ export default function ProjectDetails() {
     }
 
     // Add orphaned stories (only if they truly don't belong to any feature)
-    const orphanedStories = stories.filter(s => !s.parentId || !features.some(f => f.id === s.parentId));
+    const orphanedStories = stories.filter(s => !s.parentId || !features.some(f => hasParentId(s, f)));
     for (const story of orphanedStories) {
       hierarchicalItems.push({
         ...story,
         level: 0,
-        hasChildren: tasksAndBugs.some(tb => tb.parentId === story.id)
+        hasChildren: tasksAndBugs.some(tb => hasParentId(tb, story))
       });
 
       // If this story is expanded OR if we're filtering for tasks/bugs, add its tasks and bugs
@@ -1375,7 +1384,7 @@ export default function ProjectDetails() {
         (filterType.length > 0 && (filterType.includes('TASK') || filterType.includes('BUG')));
 
       if (shouldShowChildren) {
-        const storyTasksAndBugs = tasksAndBugs.filter(tb => tb.parentId === story.id);
+        const storyTasksAndBugs = tasksAndBugs.filter(tb => hasParentId(tb, story));
         for (const taskOrBug of storyTasksAndBugs) {
           // Always show all tasks/bugs under an expanded story that's being displayed
           hierarchicalItems.push({
@@ -1388,7 +1397,7 @@ export default function ProjectDetails() {
     }
 
     // Add orphaned tasks and bugs
-    const orphanedTasksAndBugs = tasksAndBugs.filter(tb => !tb.parentId || !stories.some(s => s.id === tb.parentId));
+    const orphanedTasksAndBugs = tasksAndBugs.filter(tb => !tb.parentId || !stories.some(s => hasParentId(tb, s)));
     for (const taskOrBug of orphanedTasksAndBugs) {
       hierarchicalItems.push({
         ...taskOrBug,

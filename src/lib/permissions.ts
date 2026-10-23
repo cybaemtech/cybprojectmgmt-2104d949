@@ -95,6 +95,8 @@ export const DEFAULT_PERMISSIONS: PermissionMap = {
       "manage_strategic_roadmap",
       "edit_client_details",
       "manage_team_members",
+      "assign_user_roles",
+      "delete_epic_feature",
       "change_assignee_epic_feature_story",
       "change_assignee_task_bug",
     ]),

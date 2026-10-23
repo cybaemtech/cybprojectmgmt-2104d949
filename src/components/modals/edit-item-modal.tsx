@@ -31,6 +31,7 @@ import { getScreenshotUrl } from "@/lib/screenshot-utils";
 import { usePermissions } from "@/hooks/use-permissions";
 import { queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import { getWorkItemDateError } from "@/lib/work-item-date-validation";
 
 // Create a schema specifically for the form - matching CreateItemModal
 const workItemFormSchema = z.object({
@@ -430,6 +431,15 @@ export function EditItemModal({
         prototypeLink: data.prototypeLink || null,
         prototypeStatus: data.prototypeStatus || null,
       };
+
+      const selectedParent = submitData.parentId
+        ? workItems.find(item => Number(item.id) === Number(submitData.parentId))
+        : undefined;
+      const dateError = getWorkItemDateError(submitData.startDate, submitData.endDate, selectedParent);
+      if (dateError) {
+        toast({ title: "Invalid schedule", description: dateError, variant: "destructive" });
+        return;
+      }
 
       if (selectedFile) {
         const base64String = await new Promise<string>((resolve, reject) => {

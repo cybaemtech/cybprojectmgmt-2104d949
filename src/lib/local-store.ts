@@ -278,11 +278,11 @@ export function isStoreInitialized(): boolean {
 
 // Force refresh from Supabase (dedupes concurrent calls within a short window)
 let _lastRefreshAt = 0;
-export async function refreshStore(): Promise<void> {
+export async function refreshStore(force = false): Promise<void> {
   // If a refresh is already in-flight, reuse it
   if (_bootPromise) return _bootPromise;
   // Throttle: skip if we just refreshed within 2s
-  if (_initialised && Date.now() - _lastRefreshAt < 2000) return;
+  if (!force && _initialised && Date.now() - _lastRefreshAt < 2000) return;
   _initialised = false;
   _bootPromise = null; // ensure initStore starts fresh
   const p = initStore();
@@ -493,18 +493,59 @@ export const userStore = {
 
   update: (id: number | string, updates: Partial<User>) => {
     const idx = _users.findIndex((u) => String(u.id) === String(id));
+    // Keep a snapshot for rollback on failure
+    const snapshot = idx >= 0 ? { ..._users[idx] } : null;
     if (idx >= 0) {
       _users[idx] = { ..._users[idx], ...updates, updatedAt: new Date().toISOString() };
       notifyChange();
     }
+
+    const doRollback = () => {
+      if (snapshot !== null) {
+        const rollbackIdx = _users.findIndex((u) => String(u.id) === String(id));
+        if (rollbackIdx >= 0) {
+          _users[rollbackIdx] = snapshot;
+          notifyChange();
+        }
+      }
+    };
+
+    const syncFromDb = async () => {
+      const { data: confirmed, error: fetchErr } = await supabase
+        .from("profiles")
+        .select("id,is_active,role,full_name,updated_at")
+        .eq("id", String(id))
+        .single();
+      if (!fetchErr && confirmed) {
+        const confirmIdx = _users.findIndex((u) => String(u.id) === String(id));
+        if (confirmIdx >= 0) {
+          _users[confirmIdx] = {
+            ..._users[confirmIdx],
+            isActive: confirmed.is_active ?? _users[confirmIdx].isActive,
+            role: confirmed.role ?? _users[confirmIdx].role,
+            fullName: confirmed.full_name ?? _users[confirmIdx].fullName,
+            updatedAt: confirmed.updated_at,
+          };
+          notifyChange();
+        }
+      }
+    };
+
+    // Build the update row (all fields including isActive)
     const row: Record<string, any> = { updated_at: new Date().toISOString() };
     if (updates.fullName !== undefined) row.full_name = updates.fullName;
     if (updates.username !== undefined) row.username = updates.username;
     if (updates.avatarUrl !== undefined) row.avatar_url = updates.avatarUrl;
     if (updates.role !== undefined) row.role = updates.role;
     if (updates.isActive !== undefined) row.is_active = updates.isActive;
-    supabase.from("profiles").update(row).eq("id", String(id)).then(({ error }) => {
-      if (error) console.error("[userStore.update] error:", error);
+
+    supabase.from("profiles").update(row).eq("id", String(id)).then(async ({ error }) => {
+      if (error) {
+        console.error("[userStore.update] Supabase error, rolling back:", error);
+        doRollback();
+        return;
+      }
+      await syncFromDb();
     });
   },
 };
