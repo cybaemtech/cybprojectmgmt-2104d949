@@ -36,7 +36,7 @@ export interface Team {
 export interface TeamMember {
   id: number;
   teamId: number;
-  userId: number;
+  userId: number
   role: TeamRole;
   joinedAt: Date | string;
   updatedAt: Date | string;

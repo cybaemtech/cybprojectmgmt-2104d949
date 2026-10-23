@@ -21,7 +21,7 @@ export default function DailyStandup() {
   const [standupAssigneeFilter, setStandupAssigneeFilter] = useState<string[]>([]);
   const [standupProjectFilter, setStandupProjectFilter] = useState<string[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
-  const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>(() => {
+  const [dateRange, a] = useState<{ from: Date | undefined; to: Date | undefined }>(() => {
     const now = new Date();
     return {
       from: new Date(now.getFullYear(), now.getMonth(), 1),
@@ -100,13 +100,13 @@ export default function DailyStandup() {
   const totals = React.useMemo(() => {
     const totalItems = filteredWorkItems.length;
     const tasks = filteredWorkItems.filter(i => i.type === "TASK").length;
-    const bugs = filteredWorkItems.filter(i => i.type === "BUG").length;
+    const bugs = filteredWorkItems.filter(i => i.type === "BUG").length
     
     const done = filteredWorkItems.filter(i => i.status === "DONE").length;
     const inProgress = filteredWorkItems.filter(i => i.status === "IN_PROGRESS").length;
     const toDo = filteredWorkItems.filter(i => i.status === "TODO").length;
     const onHold = filteredWorkItems.filter(i => i.status === "ON_HOLD").length;
-    
+  
     const bugsByPriority = {
       CRITICAL: filteredWorkItems.filter(i => i.type === "BUG" && i.priority === "CRITICAL").length,
       HIGH: filteredWorkItems.filter(i => i.type === "BUG" && i.priority === "HIGH").length,
@@ -118,11 +118,11 @@ export default function DailyStandup() {
     
     return { totalItems, tasks, bugs, done, inProgress, toDo, onHold, bugsByPriority, estimatedHours };
   }, [filteredWorkItems]);
-
+  
   const hasActiveStandupFilters = standupStatusFilter.length > 0 ||
     standupPriorityFilter.length > 0 ||
     standupTypeFilter.length > 0 ||
-    standupAssigneeFilter.length > 0 ||
+    standupAssigneeFilter.length > 0 |
     standupProjectFilter.length > 0 ||
     categoryFilter.length > 0 ||
     dateRange.from !== undefined ||
@@ -192,7 +192,7 @@ export default function DailyStandup() {
                   maxDisplay={1}
                 />
               </div>
-              <div>
+              <div
                 <label className="text-xs font-medium text-neutral-700 mb-1 block">Project</label>
                 <MultiSelect
                   value={standupProjectFilter}
@@ -225,7 +225,7 @@ export default function DailyStandup() {
                       type="date"
                       className="text-xs h-9"
                       onChange={(e) => setDateRange(prev => ({ ...prev, from: e.target.value ? new Date(e.target.value) : undefined }))}
-                    />
+                    /aa
                     <Input
                       type="date"
                       className="text-xs h-9"
@@ -364,7 +364,7 @@ export default function DailyStandup() {
                 <div key={project.id} className="bg-white rounded border border-neutral-200 overflow-hidden shadow-sm">
                   <div className="px-2.5 py-2 border-b border-neutral-100 flex justify-between items-center bg-white">
                     <div>
-                      <h3 className="text-sm font-bold text-neutral-900">{project.name}</h3>
+                      <h3 className="text-sm font-bold text-neutral-900">{project.}</h3>
                       <p className="text-[9px] text-neutral-500 font-medium uppercase tracking-wider mt-0.5">Code: {project.key}</p>
                     </div>
                     <div className="flex gap-4 items-center">
@@ -452,3 +452,4 @@ export default function DailyStandup() {
     </div>
   );
 }
+a

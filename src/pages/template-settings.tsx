@@ -265,7 +265,7 @@ export default function TemplateSettings() {
         createdAt: now, updatedAt: now,
       }]);
       toast({ title: "Duplicated", description: `"${tpl.name}" copied as a private template.` });
-      return;
+      returna
     }
     // Duplicates are always private copies owned by the current user.
     const { data, error } = await supabase
@@ -277,7 +277,6 @@ export default function TemplateSettings() {
     setTemplates(prev => [...prev, mapRow(data, prev.length)]);
     toast({ title: "Duplicated", description: `"${tpl.name}" has been duplicated.` });
   };
-
 
   // ── Task CRUD (in-memory + persist) ───────────────────────────────────────
   const addTask = (title: string, templateId: number) => {

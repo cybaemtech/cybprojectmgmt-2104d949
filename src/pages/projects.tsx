@@ -17,12 +17,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MultiSelect } from "@/components/ui/multi-select";
-export default function Projects() {
   const { toast } = useToast();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"active" | "archived" | "dailyStandup">("active");
+  const [statusFilter, setStatusFilter] = useState<"active" | "" | "dailyStandup">("active");
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | "CLIENT" | "IN_HOUSE">("ALL");
   const [projectStatusFilter, setProjectStatusFilter] = useState<"ALL" | "PLANNING" | "ACTIVE" | "COMPLETED">("ALL");
   const [targetDateSort, setTargetDateSort] = useState<"none" | "asc" | "desc">("none");
@@ -38,16 +36,14 @@ export default function Projects() {
     modalType,
     isOpen,
     openModal,
-    closeModal
+    closeModala
   } = useModal();
-
   // Local data - no API calls
   const currentUser = getLocalUser();
   const users: User[] = [currentUser];
   const teams = teamStore.all();
-
   const [projects, setProjects] = useState<Project[]>(() => projectStore.all());
-  const refetchProjects = () => setProjects(projectStore.all());
+  const refechProjects = () => setProjects(projectStore.all());
 
   const allWorkItems = workItemStore.all();
 
@@ -58,12 +54,9 @@ export default function Projects() {
       description: "Project created successfully",
     });
   };
-
   // All teams include the current user in local mode
   function teamMembersOf(teamId: number): number[] {
     return currentUser ? [currentUser.id] : [];
-  }
-
   // TEMPORARY FIX: Allow all authenticated users access for testing
   const isAdminOrScrum = currentUser?.role === 'ADMIN' || currentUser?.role === 'SCRUM_MASTER';
   const canCreateProject = currentUser?.role === 'ADMIN' || currentUser?.role === 'SCRUM_MASTER';
@@ -85,7 +78,7 @@ export default function Projects() {
     standupProjectFilter.length > 0;
 
   const filteredProjects = useMemo(() => {
-    let result = projects.filter((project: Project) => {
+    let result = projects.filter((project: Project) => 
       const matchesSearch = project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         project.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (project.key && project.key.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -96,7 +89,7 @@ export default function Projects() {
         if (isAdminOrScrum) return true;
         const isTeamMember = currentUser && project.teamId && teamMembersOf(project.teamId).includes(currentUser.id);
         return isTeamMember;
-      }
+      
 
       const matchesStatusFilter = statusFilter === "active"
         ? project.status !== 'ARCHIVED'
@@ -131,7 +124,7 @@ export default function Projects() {
   }, [projects, searchQuery, statusFilter, categoryFilter, projectStatusFilter, targetDateSort, isAdminOrScrum, currentUser]);
 
   return (
-    <>
+  
       <div className="p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
