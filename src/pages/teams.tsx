@@ -26,7 +26,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { projectStore, teamStore, userStore, teamMemberStore, getLocalUser } from "@/lib/local-store";
+import { projectStore, teamStore, userStore, teamMemberStore, getLocalUser, refreshStore } from "@/lib/local-store";
 import { supabaseCustom } from "@/lib/supabase-custom";
 import { supabase } from "@/integrations/supabase/client";
 import { buildInviteUrl } from "@/lib/invite-token";
@@ -54,11 +54,21 @@ export default function Teams() {
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const [showManageTeam, setShowManageTeam] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [invitationsLoading, setInvitationsLoading] = useState(false);
   const { modalType, openModal, closeModal, isOpen } = useModal();
   
-  const refresh = () => setRefreshKey(k => k + 1);
+  const refresh = async () => {
+    await refreshStore(true);
+    setRefreshKey(k => k + 1);
+  };
+
+  useEffect(() => {
+    const handleStoreChange = () => setRefreshKey(k => k + 1);
+    window.addEventListener("store-change", handleStoreChange);
+    return () => window.removeEventListener("store-change", handleStoreChange);
+  }, []);
   
   // Use local data
   const currentUser = getLocalUser();
@@ -173,13 +183,36 @@ export default function Teams() {
   const activeUsers = filteredUsers.filter(u => u.isActive);
   const inactiveUsers = filteredUsers.filter(u => !u.isActive);
 
-  const toggleUserStatus = (user: User) => {
-    userStore.update(user.id, { isActive: !user.isActive });
-    setRefreshKey(k => k + 1);
-    toast({
-      title: "Status Updated",
-      description: `${user.fullName} is now ${!user.isActive ? 'active' : 'inactive'}.`,
-    });
+  const toggleUserStatus = async (user: User) => {
+    const nextIsActive = !user.isActive;
+    setUpdatingUserId(String(user.id));
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ is_active: nextIsActive, updated_at: new Date().toISOString() })
+        .eq("id", String(user.id))
+        .select("id, is_active")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        throw new Error("No profile was updated. Apply the latest database migration and try again.");
+      }
+
+      await refreshStore(true);
+      toast({
+        title: "Status Updated",
+        description: `${user.fullName} is now ${nextIsActive ? 'active' : 'inactive'}.`,
+      });
+    } catch (error: any) {
+      console.error("Failed to update user status:", error);
+      toast({
+        title: "Could not update status",
+        description: error?.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUpdatingUserId(null);
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -237,6 +270,7 @@ export default function Teams() {
                 "h-8 w-8 p-0 rounded-full",
                 user.isActive ? "text-red-500 hover:text-red-600 hover:bg-red-50" : "text-green-500 hover:text-green-600 hover:bg-green-50"
               )}
+              disabled={updatingUserId === String(user.id)}
               onClick={(e) => { e.stopPropagation(); toggleUserStatus(user); }}
               title={user.isActive ? "Deactivate user" : "Activate user"}
             >

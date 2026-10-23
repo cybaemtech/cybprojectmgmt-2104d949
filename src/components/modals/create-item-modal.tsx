@@ -28,6 +28,7 @@ import { workItemStore, projectMemberStore, teamMemberStore, projectStore, userS
 import { apiGet } from "@/lib/api-config";
 import { getCachedUser } from "@/lib/supabase-store";
 import { usePermissions } from "@/hooks/use-permissions";
+import { getWorkItemDateError } from "@/lib/work-item-date-validation";
 
 // Template types
 interface TemplateTask {
@@ -407,6 +408,16 @@ export function CreateItemModal({
         autoCreateTemplateTasks: data.autoCreateTemplateTasks,
       };
 
+      const selectedParent = submitData.parentId
+        ? workItems.find(item => Number(item.id) === Number(submitData.parentId)) ||
+          (preselectedParent?.id === Number(submitData.parentId) ? preselectedParent : undefined)
+        : undefined;
+      const dateError = getWorkItemDateError(submitData.startDate, submitData.endDate, selectedParent);
+      if (dateError) {
+        toast({ title: "Invalid schedule", description: dateError, variant: "destructive" });
+        return;
+      }
+
       if (selectedAttachmentFile) {
         const base64String = await new Promise<string>((resolve) => {
           const reader = new FileReader();
@@ -456,6 +467,12 @@ export function CreateItemModal({
         // 2. Create the FEATURE (Client Requirement) under the EPIC
         submitData.parentId = epicId;
         submitData.assigneeId = creatorId;
+        const epicParent = workItems.find(w => Number(w.id) === Number(epicId));
+        const featureDateError = getWorkItemDateError(submitData.startDate, submitData.endDate, epicParent);
+        if (featureDateError) {
+          toast({ title: "Invalid schedule", description: featureDateError, variant: "destructive" });
+          return;
+        }
         const feature = await workItemStore.saveAsync(submitData);
 
         // 3. Auto-create STORY "Initial Requirement Gathering" under the FEATURE
@@ -504,6 +521,13 @@ export function CreateItemModal({
           if (projectFeatures.length > 0) {
             submitData.parentId = projectFeatures[0].id;
           }
+        }
+
+        const featureParent = workItems.find(w => Number(w.id) === Number(submitData.parentId));
+        const storyDateError = getWorkItemDateError(submitData.startDate, submitData.endDate, featureParent);
+        if (storyDateError) {
+          toast({ title: "Invalid schedule", description: storyDateError, variant: "destructive" });
+          return;
         }
 
         const story = await workItemStore.saveAsync(submitData);
