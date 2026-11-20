@@ -555,21 +555,25 @@ export function CreateItemModal({
           description: `Created: Change Request "${data.title}" → ${storyTaskCount} task${storyTaskCount !== 1 ? 's' : ''} from template.`,
         });
       } else if (data.type === 'BUG') {
-        // BUG: must always be under a STORY (Change Request)
+        // BUG: auto-attach to story or feature or epic if none selected
         if (!submitData.parentId) {
           const projectStories = workItems.filter(w => w.type === 'STORY' && w.projectId === submitData.projectId);
           if (projectStories.length > 0) {
             submitData.parentId = projectStories[0].id;
           } else {
-            toast({ title: "Error", description: "No Change Request found. Please create a Change Request first before reporting a bug.", variant: "destructive" });
-            return;
+            const projectFeatures = workItems.filter(w => w.type === 'FEATURE' && w.projectId === submitData.projectId);
+            if (projectFeatures.length > 0) {
+              submitData.parentId = projectFeatures[0].id;
+            } else {
+              const projectEpics = workItems.filter(w => w.type === 'EPIC' && w.projectId === submitData.projectId);
+              if (projectEpics.length > 0) {
+                submitData.parentId = projectEpics[0].id;
+              } else {
+                toast({ title: "Error", description: "No parent item found. Please create a Client Requirement or Change Request first.", variant: "destructive" });
+                return;
+              }
+            }
           }
-        }
-        // Verify parent is a STORY, not an EPIC or FEATURE
-        const parentItem = workItems.find(w => w.id === submitData.parentId);
-        if (parentItem && parentItem.type !== 'STORY') {
-          toast({ title: "Error", description: "Bugs must be created under a Change Request (Story), not under " + getTypeDisplayName(parentItem.type) + ".", variant: "destructive" });
-          return;
         }
         workItemStore.save(submitData);
         toast({ title: "Bug created", description: `Bug "${data.title}" created successfully.` });
@@ -597,16 +601,16 @@ export function CreateItemModal({
     if (!workItems) return [];
     return workItems.filter(item => {
       if (watchedType === 'FEATURE') return item.type === 'EPIC';
-      if (watchedType === 'STORY') return item.type === 'FEATURE';
-      if (['TASK', 'BUG'].includes(watchedType)) return item.type === 'STORY';
+      if (watchedType === 'STORY') return item.type === 'FEATURE' || item.type === 'EPIC';
+      if (['TASK', 'BUG'].includes(watchedType)) return item.type === 'STORY' || item.type === 'FEATURE' || item.type === 'EPIC';
       return false;
     }).filter(item => item.projectId === selectedProjectId);
   };
 
   const getParentLabel = () => {
-    if (watchedType === 'FEATURE') return 'Client Details';
-    if (watchedType === 'STORY') return 'Client Requirement';
-    if (['TASK', 'BUG'].includes(watchedType)) return 'Change Request';
+    if (watchedType === 'FEATURE') return 'Client Details (Epic)';
+    if (watchedType === 'STORY') return 'Client Requirement (Feature / Epic)';
+    if (['TASK', 'BUG'].includes(watchedType)) return 'Parent Item (Story / Feature / Epic)';
     return 'Parent';
   };
 

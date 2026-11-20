@@ -330,9 +330,9 @@ export function EditItemModal({
       getValidParents: () => {
         switch (workItem.type) {
           case "FEATURE": return projectWorkItems.filter(item => item.type === "EPIC");
-          case "STORY": return projectWorkItems.filter(item => item.type === "FEATURE");
+          case "STORY": return projectWorkItems.filter(item => item.type === "FEATURE" || item.type === "EPIC");
           case "TASK":
-          case "BUG": return projectWorkItems.filter(item => item.type === "STORY");
+          case "BUG": return projectWorkItems.filter(item => item.type === "STORY" || item.type === "FEATURE" || item.type === "EPIC");
           default: return [];
         }
       }
@@ -343,9 +343,9 @@ export function EditItemModal({
     if (!workItem) return "Parent Item";
     switch (workItem.type) {
       case "FEATURE": return "Parent Epic";
-      case "STORY": return "Parent Feature";
+      case "STORY": return "Parent Feature / Epic";
       case "TASK":
-      case "BUG": return "Parent Story / Feature";
+      case "BUG": return "Parent Story / Feature / Epic";
       default: return "Parent Item";
     }
   };
@@ -903,7 +903,7 @@ export function EditItemModal({
                         return (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold text-indigo-900 mb-1.5 block">
-                              Option 2: Select Target Story *
+                              Option 2: Select Target Parent (Story / Feature) *
                             </FormLabel>
                             <FormControl>
                               <Select
@@ -914,10 +914,15 @@ export function EditItemModal({
                                 disabled={!isAdminOrScrum || isReadOnly}
                               >
                                 <SelectTrigger className="bg-white text-sm h-10 border-indigo-200 focus:border-indigo-500 font-medium">
-                                  <SelectValue placeholder="Select target story..." />
+                                  <SelectValue placeholder="Select target parent..." />
                                 </SelectTrigger>
                                 <SelectContent className="max-h-64">
                                   <SelectItem value="none">None (Unassigned Parent)</SelectItem>
+                                  {availableFeatures.map(feat => (
+                                    <SelectItem key={`feat-${feat.id}`} value={feat.id.toString()}>
+                                      Feature: {feat.title}
+                                    </SelectItem>
+                                  ))}
                                   {availableStories.map(story => {
                                     const parentFeat = availableFeatures.find(f => Number(f.id) === Number(story.parentId));
                                     return (
