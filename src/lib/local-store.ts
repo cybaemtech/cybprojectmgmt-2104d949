@@ -245,19 +245,38 @@ export function initStore(): Promise<void> {
       const projMap = new Map(_projects.map(p => [p.id, { key: p.key, name: p.name }]));
       const projectLookup = (id: number) => projMap.get(id);
 
-      // Fetch work items WITHOUT the projects join and WITHOUT heavy blob columns
+      // Fetch ALL work items using pagination (Supabase PostgREST caps single queries at 1000 rows)
       // Blobs (screenshot, screenshot_blob, pdf_upload_blob) are excluded from bulk load
       // to prevent Supabase 500 errors caused by payload size / query complexity.
-      const workItemsRes = await supabase
-        .from("work_items")
-        .select("id,external_id,title,description,tags,type,status,priority,project_id,parent_id,assignee_id,reporter_id,created_by_name,created_by_email,updated_by,updated_by_name,estimate,actual_hours,start_date,end_date,completed_at,bug_type,severity,current_behavior,expected_behavior,reference_url,screenshot_path,github_url,prototype_link,prototype_status,pdf_upload_path,created_at,updated_at")
-        .order("created_at", { ascending: false });
+      const WORK_ITEM_COLUMNS = "id,external_id,title,description,tags,type,status,priority,project_id,parent_id,assignee_id,reporter_id,created_by_name,created_by_email,updated_by,updated_by_name,estimate,actual_hours,start_date,end_date,completed_at,bug_type,severity,current_behavior,expected_behavior,reference_url,screenshot_path,github_url,prototype_link,prototype_status,pdf_upload_path,created_at,updated_at";
+      const PAGE_SIZE = 1000;
+      const allWorkItemRows: any[] = [];
+      let pageOffset = 0;
+      let fetchError: any = null;
 
-      if (workItemsRes.error) {
-        console.error("[store] work_items fetch error:", workItemsRes.error);
-        _workItems = [];
+      while (true) {
+        const { data, error } = await supabase
+          .from("work_items")
+          .select(WORK_ITEM_COLUMNS)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(pageOffset, pageOffset + PAGE_SIZE - 1);
+
+        if (error) {
+          fetchError = error;
+          break;
+        }
+        if (!data || data.length === 0) break;
+        allWorkItemRows.push(...data);
+        if (data.length < PAGE_SIZE) break;
+        pageOffset += PAGE_SIZE;
+      }
+
+      if (fetchError) {
+        console.error("[store] work_items fetch error:", fetchError);
+        _workItems = allWorkItemRows.length > 0 ? allWorkItemRows.map(row => mapWorkItem(row, projectLookup)) : [];
       } else {
-        _workItems = (workItemsRes.data || []).map(row => mapWorkItem(row, projectLookup));
+        _workItems = allWorkItemRows.map(row => mapWorkItem(row, projectLookup));
       }
 
       _initialised = true;

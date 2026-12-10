@@ -322,7 +322,7 @@ export default function ProjectDetails() {
 
   const [workItems, setWorkItems] = useState<WorkItem[]>(() => workItemStore.byProject(projectId));
   const refetchWorkItems = () => setWorkItems(workItemStore.byProject(projectId));
-4
+
   const [allUsers, setAllUsers] = useState<User[]>(() => userStore.all());
   const [projectTeamMembers, setProjectTeamMembers] = useState<User[]>(() =>
     project?.teamId ? teamMemberStore.usersForTeam(project.teamId) : [currentUser]
