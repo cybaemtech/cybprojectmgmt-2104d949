@@ -579,7 +579,7 @@ export function CreateItemModal({
         toast({ title: "Bug created", description: `Bug "${data.title}" created successfully.` });
       } else {
         // Normal single item creation
-        workItemStore.save(submitData);
+        await workItemStore.saveAsync(submitData);
         toast({ title: "Item created", description: "Created successfully." });
       }
 
@@ -1070,6 +1070,42 @@ export function CreateItemModal({
                   />
                 </div>
               )}
+
+              {/* TASK specific block: Parent Change Request (Story) selector */}
+              {watchedType === 'TASK' && (() => {
+                const parentStories = workItems.filter(w => w.type === 'STORY' && w.projectId === selectedProjectId);
+                const fallbackParents = parentStories.length > 0
+                  ? parentStories
+                  : workItems.filter(w => ['FEATURE', 'EPIC'].includes(w.type) && w.projectId === selectedProjectId);
+                return fallbackParents.length > 0 ? (
+                  <FormField
+                    control={form.control}
+                    name="parentId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm">
+                          {parentStories.length > 0 ? 'Change Request / Story (Parent)' : 'Parent Item'}{' '}
+                          <span className="text-destructive">*</span>
+                        </FormLabel>
+                        <FormControl>
+                          <Combobox
+                            options={fallbackParents.map(s => ({ value: s.id.toString(), label: s.title }))}
+                            value={field.value?.toString() || ""}
+                            onValueChange={v => field.onChange(v ? parseInt(v) : null)}
+                            placeholder="Select parent Story..."
+                          />
+                        </FormControl>
+                        <p className="text-xs text-muted-foreground">Task will be nested under this parent</p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <p className="text-sm text-destructive font-medium p-2 bg-destructive/10 rounded">
+                    No Stories found. Please create a Story first before adding a Task.
+                  </p>
+                );
+              })()}
 
               {/* BUG specific block */}
               {watchedType === 'BUG' && (

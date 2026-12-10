@@ -1044,6 +1044,13 @@ export default function ProjectDetails() {
   };
 
   const handleQuickActionSuccess = () => {
+    const parentId = quickActionModal.parentStory?.id;
+    if (parentId) {
+      setExpandedItems(prev => ({
+        ...prev,
+        [parentId]: true,
+      }));
+    }
     closeQuickAction();
     // Auto-refresh work items after creating new task/bug (slight delay so the DB write settles)
     setTimeout(() => {
@@ -2107,13 +2114,14 @@ export default function ProjectDetails() {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-100">
                   {organizeWorkItemsHierarchically().map((item: any) => {
-                    const indentationStyles = {
+                    const indentationStyles: Record<number, string> = {
                       0: "pl-2", // Epic
                       1: "pl-8", // Feature 
                       2: "pl-16", // Story
                       3: "pl-24" // Task/Bug
                     };
-                    const paddingClass = indentationStyles[item.level as keyof typeof indentationStyles] || "pl-2";
+                    const paddingClass = indentationStyles[item.level] || "";
+                    const dynamicPaddingStyle = paddingClass ? undefined : { paddingLeft: `${item.level * 24 + 8}px` };
 
                     const typeColors = {
                       'EPIC': 'bg-purple-500',
@@ -2162,7 +2170,7 @@ export default function ProjectDetails() {
                         title={canUserEditWorkItem(item, currentUser, workItems || []) ? 'Click empty area to edit title inline' : ''}
                       >
                         {/* Title Column with Type Indicator and Hierarchy */}
-                        <td className={`px-1 py-0.5 ${paddingClass} row-clickable`}>
+                        <td className={`px-1 py-0.5 ${paddingClass} row-clickable`} style={dynamicPaddingStyle}>
                           <div className="flex items-start">
                             {/* Expand/Collapse Button */}
                             {item.hasChildren && (
